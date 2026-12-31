@@ -1,0 +1,43 @@
+# .NET Upgrade Reporter
+
+Scans a .NET codebase and creates a plain-English HTML report of what stands between it and modern .NET.
+
+It finds:
+
+- frameworks that are out of support, or will be within 180 days
+- old project formats and `packages.config`
+- packages that are deprecated, vulnerable or tied to .NET Framework
+- technologies with no direct replacement, such as Web Forms, Remoting and `BinaryFormatter`
+
+The scan runs locally and only reads files. It never builds, restores, runs or uploads your code.
+
+## Try it
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). From this folder:
+
+```sh
+dotnet run --project src/DotnetUpgradeReporter -- samples/LegacyShop/LegacyShop.slnx
+```
+
+Then open `upgrade-report.html`. To scan your own code, pass a folder, `.sln`, `.slnx` or project file.
+
+| Option | Effect |
+|---|---|
+| `-o`, `--output <file>` | Where to write the report. An existing file is replaced. |
+| `--fail-on-blockers` | Exit with code 1 if there are blockers, for use in CI |
+
+Exit code 2 means the scan could not run.
+
+## Limits
+
+This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It doesn't evaluate MSBuild conditions, check packages' own dependencies, or look for every known vulnerability. Support dates are built in and were last checked on 31 December 2026.
+
+## Develop
+
+```sh
+dotnet test
+```
+
+Rules live in `src/DotnetUpgradeReporter/Rules.cs`, and support dates in `SupportCatalog.cs`.
+
+See the [roadmap](ROADMAP.md) for what's next. Licensed under [MIT](LICENSE).
