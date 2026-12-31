@@ -10,8 +10,6 @@ public static class HtmlReport
     public static string Render(ScanReport report)
     {
         var projects = report.Projects;
-        var blocked = projects.Count(p => p.Blockers > 0);
-        var needsWork = projects.Count(p => p.Blockers == 0 && p.Warnings > 0);
         var html = new StringBuilder();
 
         html.Append($"""
@@ -26,7 +24,7 @@ public static class HtmlReport
             <body><main>
             <h1>.NET upgrade report</h1>
             <p class="muted">{E(report.Name)} · {report.Date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}</p>
-            <p class="lead">{E(Summary(projects.Count, blocked, needsWork))}</p>
+            <p class="lead">{E(report.Summary)}</p>
             <div class="scroll"><table>
             <thead><tr><th>Project</th><th>Framework</th><th>Status</th><th>Blockers</th><th>Warnings</th></tr></thead>
             <tbody>
@@ -60,9 +58,6 @@ public static class HtmlReport
             """);
         return html.ToString();
     }
-
-    public static string Summary(int total, int blocked, int needsWork) =>
-        $"{total} project(s) scanned: {blocked} blocked, {needsWork} needing work, {total - blocked - needsWork} with no known issues.";
 
     private static string Frameworks(ProjectReport p) => p.Frameworks.Count == 0 ? "Unknown" : string.Join(", ", p.Frameworks);
 

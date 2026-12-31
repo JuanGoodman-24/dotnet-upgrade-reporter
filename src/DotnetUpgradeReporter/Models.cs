@@ -2,10 +2,28 @@ namespace DotnetUpgradeReporter;
 
 public enum Severity { Info, Warning, Blocker }
 
+public sealed record PackageRef(string Name, string? Version);
+
+/// <summary>A file that belongs to a project. Lines are loaded for code files only.</summary>
+/// <param name="Path">Path relative to the scanned folder.</param>
+public sealed record ProjectFile(string Path, IReadOnlyList<string> Lines, string? ReadError = null);
+
+/// <summary>What a project contains, before any judgment about it.</summary>
+public sealed record ProjectData(string Name, string Path)
+{
+    public IReadOnlyList<string> Frameworks { get; init; } = [];
+    public IReadOnlyList<PackageRef> Packages { get; init; } = [];
+    public IReadOnlyList<string> References { get; init; } = [];
+    public IReadOnlyList<ProjectFile> Files { get; init; } = [];
+    public bool IsSdkStyle { get; init; } = true;
+    public string? PackagesConfigPath { get; init; }
+
+    /// <summary>Set when the project could not be read, in which case the rest is empty.</summary>
+    public string? ReadError { get; init; }
+}
+
 /// <param name="Location">File, or file:line, relative to the scanned folder.</param>
 public sealed record Finding(Severity Severity, string Title, string Advice, string Location);
-
-public sealed record PackageRef(string Name, string? Version);
 
 public sealed record ProjectReport(
     string Name,
@@ -20,4 +38,12 @@ public sealed record ProjectReport(
     public string Status => Blockers > 0 ? "Blocked" : Warnings > 0 ? "Needs work" : "No known issues";
 }
 
-public sealed record ScanReport(string Name, DateOnly Date, IReadOnlyList<ProjectReport> Projects);
+public sealed record ScanReport(string Name, DateOnly Date, IReadOnlyList<ProjectReport> Projects)
+{
+    public int Blocked => Projects.Count(p => p.Blockers > 0);
+    public int NeedsWork => Projects.Count(p => p.Blockers == 0 && p.Warnings > 0);
+
+    public string Summary =>
+        $"{Projects.Count} project(s) scanned: {Blocked} blocked, {NeedsWork} needing work, " +
+        $"{Projects.Count - Blocked - NeedsWork} with no known issues.";
+}

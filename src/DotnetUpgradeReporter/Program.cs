@@ -43,11 +43,9 @@ try
     var report = new ProjectScanner(DateOnly.FromDateTime(DateTime.Today)).Scan(path ?? ".");
     File.WriteAllText(output, HtmlReport.Render(report));
 
-    var blocked = report.Projects.Count(p => p.Blockers > 0);
-    var needsWork = report.Projects.Count(p => p.Blockers == 0 && p.Warnings > 0);
-    Console.WriteLine(HtmlReport.Summary(report.Projects.Count, blocked, needsWork));
+    Console.WriteLine(report.Summary);
     Console.WriteLine($"Report: {Path.GetFullPath(output)}");
-    return failOnBlockers && blocked > 0 ? 1 : 0;
+    return failOnBlockers && report.Blocked > 0 ? 1 : 0;
 }
 catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or XmlException)
 {

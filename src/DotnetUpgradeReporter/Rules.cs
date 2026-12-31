@@ -2,6 +2,15 @@ using System.Text.RegularExpressions;
 
 namespace DotnetUpgradeReporter;
 
+/// <summary>The rules an analysis uses. Tests can supply their own.</summary>
+public sealed record RuleSet
+{
+    public IReadOnlyList<Rules.PackageRule> Packages { get; init; } = [];
+    public IReadOnlyList<Rules.ReferenceRule> References { get; init; } = [];
+    public IReadOnlyList<Rules.SourceRule> Source { get; init; } = [];
+    public IReadOnlyList<Rules.FileRule> Files { get; init; } = [];
+}
+
 /// <summary>Known upgrade problems. Rules marked FrameworkOnly apply only to projects targeting .NET Framework.</summary>
 public static class Rules
 {
@@ -26,7 +35,18 @@ public static class Rules
 
     public sealed record SourceRule(Regex Pattern, Severity Severity, string Title, string Advice, bool FrameworkOnly);
 
-    public static readonly PackageRule[] Packages =
+    /// <summary>File types that show a .NET Framework technology is in use.</summary>
+    public sealed record FileRule(string[] Extensions, Severity Severity, string Title, string Advice);
+
+    public static RuleSet Default { get; } = new()
+    {
+        Packages = PackageRules(),
+        References = ReferenceRules(),
+        Source = SourceRules(),
+        Files = FileRules(),
+    };
+
+    private static PackageRule[] PackageRules() =>
     [
         new("Microsoft.AspNet.Mvc", Severity.Blocker, "ASP.NET MVC 5 or earlier",
             "Port controllers, views and startup code to ASP.NET Core MVC.", true),
@@ -55,7 +75,7 @@ public static class Rules
             "Move sign-in code to MSAL (Microsoft.Identity.Client)."),
     ];
 
-    public static readonly ReferenceRule[] References =
+    private static ReferenceRule[] ReferenceRules() =>
     [
         new("System.Web", Severity.Blocker, "Depends on System.Web",
             "System.Web isn't part of modern .NET. Move web code to ASP.NET Core."),
@@ -75,7 +95,7 @@ public static class Rules
             "WPF runs on modern .NET, on Windows only. Test custom and third-party controls."),
     ];
 
-    public static readonly SourceRule[] Source =
+    private static SourceRule[] SourceRules() =>
     [
         Code(@"\bBinaryFormatter\b", Severity.Blocker, "Uses BinaryFormatter",
             "It's insecure, and it throws an exception from .NET 9 onward. Move to a safe format such as JSON, and plan for existing stored data.", false),
@@ -89,19 +109,15 @@ public static class Rules
             "This can keep working through the System.Configuration.ConfigurationManager package. New code should use appsettings.json.", true),
     ];
 
-    /// <summary>File types that show a technology is in use.</summary>
-    public static readonly Dictionary<string, (Severity Severity, string Title, string Advice)> FileTypes =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            [".aspx"] = WebForms, [".ascx"] = WebForms, [".master"] = WebForms,
-            [".asmx"] = (Severity.Blocker, "ASMX web service",
-                "ASMX isn't available in modern .NET. Replace it with an HTTP API, or CoreWCF if clients need SOAP."),
-            [".svc"] = (Severity.Blocker, "WCF service",
-                "Hosting WCF services needs CoreWCF, or a move to gRPC or HTTP APIs."),
-        };
-
-    private static (Severity, string, string) WebForms => (Severity.Blocker, "ASP.NET Web Forms page",
-        "Web Forms isn't available in modern .NET. Pages must be rebuilt, for example in Razor Pages, Blazor or React.");
+    private static FileRule[] FileRules() =>
+    [
+        new([".aspx", ".ascx", ".master"], Severity.Blocker, "ASP.NET Web Forms page",
+            "Web Forms isn't available in modern .NET. Pages must be rebuilt, for example in Razor Pages, Blazor or React."),
+        new([".asmx"], Severity.Blocker, "ASMX web service",
+            "ASMX isn't available in modern .NET. Replace it with an HTTP API, or CoreWCF if clients need SOAP."),
+        new([".svc"], Severity.Blocker, "WCF service",
+            "Hosting WCF services needs CoreWCF, or a move to gRPC or HTTP APIs."),
+    ];
 
     private static SourceRule Code(string pattern, Severity severity, string title, string advice, bool frameworkOnly) =>
         new(new Regex(pattern, RegexOptions.Compiled | RegexOptions.CultureInvariant), severity, title, advice, frameworkOnly);
