@@ -70,6 +70,11 @@ public class UpgradeAnalyzerTests
     }
 
     [Fact]
+    public void Rss_feeds_are_not_wcf() =>
+        Assert.DoesNotContain(Analyze(Project("net48") with { Files = [new("A.cs", ["using System.ServiceModel.Syndication;"])] }),
+            f => f.Title == "Uses WCF");
+
+    [Fact]
     public void Groups_packages_that_share_a_problem()
     {
         var project = Project("net48") with { Packages = [new("Microsoft.Owin", "4.2.2"), new("Microsoft.Owin.Security", "4.2.2")] };

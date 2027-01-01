@@ -18,6 +18,9 @@ internal static class FileTools
 
     public static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 
+    /// <summary>Real project files are only a few levels deep. Extreme nesting would make parsing hang.</summary>
+    private const int MaxXmlDepth = 100;
+
     /// <summary>True if the path is under root and doesn't get there through a symbolic link.</summary>
     public static bool IsInside(string root, string path)
     {
@@ -69,11 +72,16 @@ internal static class FileTools
     {
         CheckSize(path);
         // Scanned files are untrusted, so DTDs and external entities stay off.
-        using var reader = XmlReader.Create(path, new XmlReaderSettings
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+        using (var check = XmlReader.Create(path, settings))
         {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-        });
+            while (check.Read())
+            {
+                if (check.Depth > MaxXmlDepth) throw new XmlException("The file is nested too deeply to be a real project file.");
+            }
+        }
+
+        using var reader = XmlReader.Create(path, settings);
         return XDocument.Load(reader);
     }
 }

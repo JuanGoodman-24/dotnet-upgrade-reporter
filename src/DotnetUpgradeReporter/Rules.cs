@@ -110,7 +110,8 @@ public static class Rules
             "Replace MainMenu, ContextMenu, ToolBar, StatusBar and DataGrid with MenuStrip, ContextMenuStrip, ToolStrip, StatusStrip and DataGridView.", true),
         Code(@"\bSystem\.EnterpriseServices\b|\bServicedComponent\b", Severity.Blocker, "Uses COM+ (Enterprise Services)",
             "COM+ isn't available in modern .NET. Redesign the affected transactions or services.", true),
-        Code(@"\bSystem\.ServiceModel\b", Severity.Warning, "Uses WCF",
+        // Syndication (RSS and Atom) shares the WCF namespace but has its own package for modern .NET.
+        Code(@"\bSystem\.ServiceModel\b(?!\.Syndication\b)", Severity.Warning, "Uses WCF",
             "WCF clients can use the System.ServiceModel packages. WCF services need CoreWCF, gRPC or HTTP APIs.", true),
         Code(@"\bSystem\.Windows\.Forms\b", Severity.Info, "Uses Windows Forms",
             "Windows Forms runs on modern .NET, on Windows only. Test custom and third-party controls.", true),
