@@ -106,7 +106,7 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
         {
             for (var i = 0; i < file.Lines.Count; i++)
             {
-                if (file.Lines[i].AsSpan().TrimStart().StartsWith("//") || !rule.Pattern.IsMatch(file.Lines[i])) continue;
+                if (!rule.Pattern.IsMatch(file.Lines[i])) continue;
                 yield return new(rule.Severity, rule.Title, rule.Advice, $"{file.Path}:{i + 1}");
                 break;
             }

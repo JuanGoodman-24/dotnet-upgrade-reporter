@@ -90,6 +90,42 @@ public sealed class ScannerTests : IDisposable
         Assert.Contains("CVE-2024-21907", Assert.Single(project.Findings).Advice);
     }
 
+    [Theory]
+    [InlineData(@"..\Directory.Build.props")]
+    [InlineData("$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))")]
+    public void Follows_imported_settings(string import)
+    {
+        Add("Directory.Build.props", $"<Project>{Target("net10.0")}<PropertyGroup><JsonVersion>12.0.3</JsonVersion></PropertyGroup></Project>");
+        Add("Plugins/Directory.Build.props", $"""<Project><Import Project="{import}" /></Project>""");
+        Add("Plugins/A/A.csproj", Sdk("""<ItemGroup><PackageReference Include="Newtonsoft.Json" Version="$(JsonVersion)" /></ItemGroup>"""));
+
+        var project = ScanOne();
+
+        Assert.Equal(["net10.0"], project.Frameworks);
+        Assert.Equal("12.0.3", Assert.Single(project.Packages).Version);
+    }
+
+    [Fact]
+    public void Ignores_circular_imports_and_imports_from_elsewhere()
+    {
+        Add("other/Secret.props", $"<Project>{Target("net48")}</Project>");
+        Add("in/Directory.Build.props", """<Project><Import Project="Loop.props" /><Import Project="../other/Secret.props" /></Project>""");
+        Add("in/Loop.props", """<Project><Import Project="Directory.Build.props" /></Project>""");
+        Add("in/A/A.csproj", Sdk(""));
+        Assert.Empty(ScanOne(Path.Combine(_root, "in")).Frameworks);
+    }
+
+    [Fact]
+    public void Skips_downloaded_packages_but_not_source_in_a_packages_folder()
+    {
+        Add("Packages/Tool/Tool.csproj", Sdk(Target("net10.0")));
+        Assert.Equal("Tool", ScanOne().Name);
+
+        Add("lib/packages/Some.1.0.0/Some.1.0.0.nupkg", "");
+        Add("lib/packages/Some.1.0.0/Sample.csproj", Sdk(Target("net48")));
+        Assert.Equal("Tool", ScanOne().Name);
+    }
+
     [Fact]
     public void Reads_project_references()
     {

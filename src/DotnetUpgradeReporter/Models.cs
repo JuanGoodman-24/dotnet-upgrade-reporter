@@ -4,7 +4,7 @@ public enum Severity { Info, Warning, Blocker }
 
 public sealed record PackageRef(string Name, string? Version);
 
-/// <summary>A file that belongs to a project. Lines are loaded for code files only.</summary>
+/// <summary>A file that belongs to a project. Lines are loaded for code files only, without comments or string contents.</summary>
 /// <param name="Path">Path relative to the scanned folder.</param>
 public sealed record ProjectFile(string Path, IReadOnlyList<string> Lines, string? ReadError = null);
 

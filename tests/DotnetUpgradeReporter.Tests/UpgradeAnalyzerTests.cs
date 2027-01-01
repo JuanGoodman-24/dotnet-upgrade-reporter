@@ -18,7 +18,7 @@ public class UpgradeAnalyzerTests
         {
             Source = [new(new Regex("OldThing"), Severity.Blocker, "Uses OldThing", "Replace it.", FrameworkOnly: false)],
         };
-        var project = Project("net10.0") with { Files = [new("A.cs", ["// OldThing", "OldThing();", "BinaryFormatter f;"])] };
+        var project = Project("net10.0") with { Files = [new("A.cs", ["Other();", "OldThing();", "BinaryFormatter f;"])] };
 
         var finding = Assert.Single(Analyze(project, rules));
 
@@ -52,6 +52,10 @@ public class UpgradeAnalyzerTests
 
     [Theory]
     [InlineData("using System.EnterpriseServices;", "Uses COM+ (Enterprise Services)")]
+    [InlineData("using System.Runtime.Remoting;", "Uses .NET Remoting")]
+    [InlineData("using System.Runtime.Remoting.Messaging;", "Uses the Remoting.Messaging namespace")]
+    [InlineData("menu = new System.Windows.Forms.MainMenu();", "Uses removed Windows Forms controls")]
+    [InlineData("provider.CompileAssemblyFromSource(p, s);", "Compiles code at run time")]
     [InlineData("using System.ServiceModel;", "Uses WCF")]
     [InlineData("using System.Windows.Forms;", "Uses Windows Forms")]
     [InlineData("void Init(HttpContextBase context)", "Code uses System.Web")]

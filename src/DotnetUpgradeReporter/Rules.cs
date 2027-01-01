@@ -88,14 +88,10 @@ public static class Rules
         // so real use of those is detected in code instead.
         new("System.Web", Severity.Warning, "References System.Web",
             "Most of System.Web isn't in modern .NET. Remove the reference if it's unused. Otherwise, move that code to ASP.NET Core."),
-        new("System.Runtime.Remoting", Severity.Blocker, "Uses .NET Remoting",
-            "Remoting isn't available in modern .NET. Replace it with gRPC or HTTP APIs."),
         new("System.Workflow", Severity.Blocker, "Uses Windows Workflow Foundation",
             "Workflow Foundation isn't part of modern .NET. Evaluate CoreWF or another workflow engine."),
         new("System.Activities", Severity.Blocker, "Uses Windows Workflow Foundation",
             "Workflow Foundation isn't part of modern .NET. Evaluate CoreWF or another workflow engine."),
-        new("PresentationFramework", Severity.Info, "WPF app",
-            "WPF runs on modern .NET, on Windows only. Test custom and third-party controls."),
     ];
 
     private static SourceRule[] SourceRules() =>
@@ -104,6 +100,14 @@ public static class Rules
             "It's insecure, and it throws an exception from .NET 9 onward. Move to a safe format such as JSON, and plan for existing stored data.", false),
         Code(@"\bAppDomain\.CreateDomain\b", Severity.Blocker, "Creates application domains",
             "Modern .NET has a single AppDomain. Use separate processes or AssemblyLoadContext.", false),
+        Code(@"\bCompileAssemblyFrom(Source|Dom|File)\b", Severity.Warning, "Compiles code at run time",
+            "CodeDOM compilers throw an exception on modern .NET. Use Roslyn (Microsoft.CodeAnalysis) instead.", false),
+        Code(@"\bSystem\.Runtime\.Remoting\b(?!\.Messaging\b)", Severity.Blocker, "Uses .NET Remoting",
+            "Remoting isn't available in modern .NET. Replace it with gRPC or HTTP APIs, or remove the using line if nothing needs it.", true),
+        Code(@"\bSystem\.Runtime\.Remoting\.Messaging\b", Severity.Warning, "Uses the Remoting.Messaging namespace",
+            "It isn't in modern .NET. Replace CallContext with AsyncLocal, or remove the using line if nothing needs it.", true),
+        Code(@"\bSystem\.Windows\.Forms\.(MainMenu|ContextMenu|MenuItem|ToolBar|StatusBar|DataGrid)\b", Severity.Warning, "Uses removed Windows Forms controls",
+            "Replace MainMenu, ContextMenu, ToolBar, StatusBar and DataGrid with MenuStrip, ContextMenuStrip, ToolStrip, StatusStrip and DataGridView.", true),
         Code(@"\bSystem\.EnterpriseServices\b|\bServicedComponent\b", Severity.Blocker, "Uses COM+ (Enterprise Services)",
             "COM+ isn't available in modern .NET. Redesign the affected transactions or services.", true),
         Code(@"\bSystem\.ServiceModel\b", Severity.Warning, "Uses WCF",
@@ -124,6 +128,8 @@ public static class Rules
     [
         new([".aspx", ".ascx", ".master"], Severity.Blocker, "ASP.NET Web Forms page",
             "Web Forms isn't available in modern .NET. Pages must be rebuilt, for example in Razor Pages, Blazor or React."),
+        new([".xaml"], Severity.Info, "Uses WPF",
+            "WPF runs on modern .NET, on Windows only. Test custom and third-party controls."),
         new([".asmx"], Severity.Blocker, "ASMX web service",
             "ASMX isn't available in modern .NET. Replace it with an HTTP API, or CoreWCF if clients need SOAP."),
         new([".svc"], Severity.Blocker, "WCF service",

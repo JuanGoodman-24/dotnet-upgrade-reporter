@@ -35,7 +35,7 @@ Exit code 2 means the scan could not run.
 
 ## Limits
 
-This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It doesn't evaluate MSBuild conditions, check packages' own dependencies, or look for every known vulnerability. Effort sizes reflect how many problems were found, not how long they take to fix. Support dates are built in and were last checked on 31 December 2026.
+This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It covers C#, VB and F# projects, not C++. It doesn't evaluate MSBuild conditions, check packages' own dependencies, or look for every known vulnerability. Effort sizes reflect how many problems were found, not how long they take to fix. Support dates are built in and were last checked on 31 December 2026.
 
 ## Develop
 

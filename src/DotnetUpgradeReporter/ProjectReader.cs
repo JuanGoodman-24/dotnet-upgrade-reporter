@@ -11,6 +11,7 @@ namespace DotnetUpgradeReporter;
 public static partial class ProjectReader
 {
     private const long MaxProjectBytes = 200 * 1024 * 1024;
+    private const int MaxImports = 50;
     private static readonly string[] CodeExtensions = [".cs", ".vb", ".fs"];
 
     /// <param name="path">Full path of the project file.</param>
@@ -21,13 +22,16 @@ public static partial class ProjectReader
         try
         {
             var xml = FileTools.LoadXml(path);
+            var shared = WithImports(path, xml, path, root);
+            if (NearestFile(path, "Directory.Build.props") is { } props) shared.AddRange(WithImports(props, FileTools.LoadXml(props), path, root));
+
             var packagesConfig = Path.Combine(Path.GetDirectoryName(path)!, "packages.config");
             if (!File.Exists(packagesConfig) || FileTools.IsLink(packagesConfig)) packagesConfig = null;
 
             return project with
             {
-                Frameworks = ReadFrameworks(path, xml),
-                Packages = ReadPackages(path, xml, packagesConfig),
+                Frameworks = ReadFrameworks(shared),
+                Packages = ReadPackages(path, root, xml, shared, packagesConfig),
                 References = Items(xml, "Reference").Select(r => r.Split(',')[0].Trim()).ToList(),
                 DependsOn = ReadDependencies(path, root, xml),
                 Files = ReadFiles(Path.GetDirectoryName(path)!, root),
@@ -66,7 +70,7 @@ public static partial class ProjectReader
                 var size = FileTools.CheckSize(file);
                 if (total + size > MaxProjectBytes) throw new IOException("The project has too much code to scan, so some files were skipped.");
                 total += size;
-                files.Add(new(relative, File.ReadAllLines(file)));
+                files.Add(new(relative, CodeText.Clean(File.ReadAllLines(file), Path.GetExtension(file).Equals(".vb", StringComparison.OrdinalIgnoreCase))));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -76,35 +80,71 @@ public static partial class ProjectReader
         return files;
     }
 
-    private static List<string> ReadFrameworks(string path, XDocument xml)
+    /// <summary>The file itself, then the files it imports by a plain relative path. Settings found earlier win.</summary>
+    private static List<XDocument> WithImports(string file, XDocument xml, string projectPath, string root)
     {
-        var props = NearestFile(path, "Directory.Build.props") is { } file ? FileTools.LoadXml(file) : null;
-        var values = FrameworkValues(xml);
-        if (values.Count == 0 && props is not null) values = FrameworkValues(props);
-
-        return values
-            .Select(v => PropertyReference().Replace(v, m =>
-                Property(xml, m.Groups[1].Value) ?? (props is null ? null : Property(props, m.Groups[1].Value)) ?? m.Value))
-            .SelectMany(v => v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Where(v => !v.Contains("$("))
-            // Old project files say v4.7.2 where new ones say net472.
-            .Select(v => v.StartsWith('v') ? "net" + v[1..].Replace(".", "") : v)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var documents = new List<XDocument> { xml };
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file };
+        var pending = new Queue<(string File, XDocument Xml)>([(file, xml)]);
+        while (pending.TryDequeue(out var current) && seen.Count < MaxImports)
+        {
+            foreach (var import in current.Xml.Descendants().Where(e => e.Name.LocalName == "Import"))
+            {
+                if (ImportPath(current.File, (string?)import.Attribute("Project") ?? "") is not { } path) continue;
+                // Shared settings may sit in a parent folder of the project, but not just anywhere.
+                var allowed = FileTools.IsInside(root, path) || FileTools.IsInside(Path.GetDirectoryName(path)!, projectPath);
+                if (!allowed || !File.Exists(path) || FileTools.IsLink(path) || !seen.Add(path)) continue;
+                var imported = FileTools.LoadXml(path);
+                documents.Add(imported);
+                pending.Enqueue((path, imported));
+            }
+        }
+        return documents;
     }
+
+    private static string? ImportPath(string importingFile, string import)
+    {
+        // A common way to say "the next Directory.Build.props further up".
+        if (import.Contains("GetPathOfFileAbove") && Path.GetDirectoryName(importingFile) is { } folder)
+        {
+            return NearestFile(folder, Path.GetFileName(importingFile));
+        }
+
+        import = import.Replace("$(MSBuildThisFileDirectory)", "").Replace('\\', '/');
+        return import.Length == 0 || import.Contains("$(") || import.Contains('*')
+            ? null
+            : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(importingFile)!, import));
+    }
+
+    private static List<string> ReadFrameworks(List<XDocument> shared) =>
+        (shared.Select(FrameworkValues).FirstOrDefault(v => v.Count > 0) ?? [])
+        .Select(v => Resolve(v, shared))
+        .SelectMany(v => v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(v => !v.Contains("$("))
+        // Old project files say v4.7.2 where new ones say net472.
+        .Select(v => v.StartsWith('v') ? "net" + v[1..].Replace(".", "") : v)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    /// <summary>Fills in $(Name) from the first file that sets it. Unknown names are left as they are.</summary>
+    private static string Resolve(string value, List<XDocument> shared) => PropertyReference().Replace(value, m =>
+        shared.Select(x => Property(x, m.Groups[1].Value)).FirstOrDefault(v => v is not null) ?? m.Value);
 
     private static List<string> FrameworkValues(XDocument xml) => xml.Descendants()
         .Where(e => e.Name.LocalName is "TargetFramework" or "TargetFrameworks" or "TargetFrameworkVersion")
         .Select(e => e.Value.Trim()).Where(v => v.Length > 0).ToList();
 
-    private static List<PackageRef> ReadPackages(string path, XDocument xml, string? packagesConfig)
+    private static List<PackageRef> ReadPackages(
+        string path, string root, XDocument xml, List<XDocument> shared, string? packagesConfig)
     {
         var central = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         if (NearestFile(path, "Directory.Packages.props") is { } file)
         {
-            foreach (var e in FileTools.LoadXml(file).Descendants().Where(e => e.Name.LocalName == "PackageVersion"))
+            var versionFiles = WithImports(file, FileTools.LoadXml(file), path, root);
+            shared = [.. shared, .. versionFiles];
+            foreach (var e in versionFiles.SelectMany(x => x.Descendants()).Where(e => e.Name.LocalName == "PackageVersion"))
             {
-                if ((string?)e.Attribute("Include") is { } id) central[id] = Value(e, "Version");
+                if ((string?)e.Attribute("Include") is { } id) central.TryAdd(id, Value(e, "Version"));
             }
         }
 
@@ -113,7 +153,8 @@ public static partial class ProjectReader
             .Select(e =>
             {
                 var id = (string)e.Attribute("Include")!;
-                return new PackageRef(id, Value(e, "VersionOverride") ?? Value(e, "Version") ?? central.GetValueOrDefault(id));
+                var version = Value(e, "VersionOverride") ?? Value(e, "Version") ?? central.GetValueOrDefault(id);
+                return new PackageRef(id, version is null ? null : Resolve(version, shared));
             }).ToList();
 
         if (packagesConfig is not null)
