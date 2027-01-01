@@ -1,0 +1,5 @@
+# Send only the tool's source code to the image build
+*
+!src/
+**/bin/
+**/obj/
