@@ -52,7 +52,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-This tests the code again, then adds a .NET tool package, a Windows app and checksums to the Releases page.
+This tests the code again and runs the packaged app on Windows. If that works, it adds a .NET tool package, the Windows app and checksums to the Releases page. To practice without publishing, run the Release workflow by hand from the Actions tab.
 
 Rules live in `src/DotnetUpgradeReporter/Rules.cs`, support dates in `SupportCatalog.cs`, and the upgrade order and effort sizes in `UpgradePlanner.cs`.
 
