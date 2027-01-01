@@ -37,13 +37,15 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
         if (!project.IsSdkStyle)
         {
             yield return new(Severity.Warning, "Old project file format",
-                "Convert it to the SDK-style format first. This can be done while still on .NET Framework.", project.Path) { Kind = FindingKind.ProjectFormat };
+                "Convert it to the SDK-style format first. This can be done while still on .NET Framework.", project.Path)
+            { Kind = FindingKind.ProjectFormat };
         }
 
         if (project.PackagesConfigPath is { } packagesConfig)
         {
             yield return new(Severity.Warning, "Uses packages.config",
-                "Move to PackageReference when converting the project file.", packagesConfig) { Kind = FindingKind.ProjectFormat };
+                "Move to PackageReference when converting the project file.", packagesConfig)
+            { Kind = FindingKind.ProjectFormat };
         }
     }
 

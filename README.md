@@ -43,6 +43,17 @@ This is a first look, not a full assessment. It uses text and XML searches, so i
 dotnet test
 ```
 
+Every push to `main` and every pull request is tested on Windows and Linux. To include macOS, run the CI workflow by hand from the Actions tab.
+
+To publish a release, push a version tag from `main`:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+This tests the code again, then adds a .NET tool package, a Windows app and checksums to the Releases page.
+
 Rules live in `src/DotnetUpgradeReporter/Rules.cs`, support dates in `SupportCatalog.cs`, and the upgrade order and effort sizes in `UpgradePlanner.cs`.
 
 See the [roadmap](ROADMAP.md) for what's next. Licensed under [MIT](LICENSE).

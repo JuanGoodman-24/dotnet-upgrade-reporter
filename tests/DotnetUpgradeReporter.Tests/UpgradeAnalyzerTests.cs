@@ -108,7 +108,7 @@ public class UpgradeAnalyzerTests
         static ProjectReport Report(params Severity[] severities) =>
             new("p", "p", [], [], severities.Select(s => new Finding(s, "t", "a", "l")).ToList());
 
-        var report = new ScanReport("n", Today, 
+        var report = new ScanReport("n", Today,
             [Report(Severity.Blocker, Severity.Warning), Report(Severity.Warning), Report(Severity.Info),
              Report(Severity.Info) with { Frameworks = ["net48"] }]);
 

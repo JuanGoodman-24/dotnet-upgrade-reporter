@@ -6,6 +6,7 @@
 - [ ] Try it on two more, including a desktop app
 - [ ] Look up deprecated and vulnerable packages from NuGet, as an opt-in online check
 - [x] Add a suggested upgrade order, effort sizes and checklists
-- [ ] Run tests in GitHub Actions on Windows, macOS and Linux
+- [x] Run tests in GitHub Actions on Windows and Linux, with macOS on request
+- [x] Build releases automatically from version tags
 - [ ] Add a screenshot and sample report to the README
 - [ ] Publish version 1.0 as a .NET tool on NuGet
