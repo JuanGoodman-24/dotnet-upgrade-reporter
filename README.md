@@ -9,7 +9,9 @@ It finds:
 - packages that are deprecated, vulnerable or tied to .NET Framework
 - technologies with no direct replacement, such as Web Forms, Remoting and `BinaryFormatter`
 
-The scan runs locally and only reads files. It never builds, restores, runs or uploads your code.
+The scan runs locally and only reads files. It never builds, restores, runs or uploads your code. Files over 10 MB are skipped and noted in the report.
+
+Reports describe weak points in a codebase, so treat them as confidential.
 
 ## Try it
 
@@ -24,6 +26,7 @@ Then open `upgrade-report.html`. To scan your own code, pass a folder, `.sln`, `
 | Option | Effect |
 |---|---|
 | `-o`, `--output <file>` | Where to write the report. An existing file is replaced. |
+| `--include-outside` | Also read projects that a solution lists outside its own folder. Use it only with code you trust. |
 | `--fail-on-blockers` | Exit with code 1 if there are blockers, for use in CI |
 
 Exit code 2 means the scan could not run.

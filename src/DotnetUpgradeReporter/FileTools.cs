@@ -6,6 +6,9 @@ namespace DotnetUpgradeReporter;
 /// <summary>File access shared by the finder and reader.</summary>
 internal static class FileTools
 {
+    /// <summary>Larger files are skipped, so a huge or hostile file can't exhaust memory.</summary>
+    public const long MaxFileBytes = 10 * 1024 * 1024;
+
     private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj"];
     private static readonly HashSet<string> SkippedFolders =
         new(["bin", "obj", "node_modules", "packages", "TestResults"], StringComparer.OrdinalIgnoreCase);
@@ -14,6 +17,33 @@ internal static class FileTools
         ProjectExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
     public static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    /// <summary>True if the path is under root and doesn't get there through a symbolic link.</summary>
+    public static bool IsInside(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, path);
+        if (Path.IsPathRooted(relative)) return false;
+
+        var current = root;
+        foreach (var part in relative.Split(Path.DirectorySeparatorChar))
+        {
+            if (part == "..") return false;
+            current = Path.Combine(current, part);
+            if (IsLink(current)) return false;
+        }
+        return true;
+    }
+
+    public static bool IsLink(string path) => new FileInfo(path).LinkTarget is not null;
+
+    /// <exception cref="IOException">The file is missing or too large.</exception>
+    public static long CheckSize(string path)
+    {
+        var size = new FileInfo(path).Length;
+        return size <= MaxFileBytes
+            ? size
+            : throw new IOException($"The file is larger than {MaxFileBytes / (1024 * 1024)} MB, so it was skipped.");
+    }
 
     public static IEnumerable<string> FilesUnder(string folder, bool skipNestedProjects)
     {
@@ -31,6 +61,7 @@ internal static class FileTools
 
     public static XDocument LoadXml(string path)
     {
+        CheckSize(path);
         // Scanned files are untrusted, so DTDs and external entities stay off.
         using var reader = XmlReader.Create(path, new XmlReaderSettings
         {

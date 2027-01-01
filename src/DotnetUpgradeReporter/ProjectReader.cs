@@ -10,6 +10,7 @@ namespace DotnetUpgradeReporter;
 /// </summary>
 public static partial class ProjectReader
 {
+    private const long MaxProjectBytes = 200 * 1024 * 1024;
     private static readonly string[] CodeExtensions = [".cs", ".vb", ".fs"];
 
     /// <param name="path">Full path of the project file.</param>
@@ -21,7 +22,7 @@ public static partial class ProjectReader
         {
             var xml = FileTools.LoadXml(path);
             var packagesConfig = Path.Combine(Path.GetDirectoryName(path)!, "packages.config");
-            if (!File.Exists(packagesConfig)) packagesConfig = null;
+            if (!File.Exists(packagesConfig) || FileTools.IsLink(packagesConfig)) packagesConfig = null;
 
             return project with
             {
@@ -39,22 +40,33 @@ public static partial class ProjectReader
         }
     }
 
-    private static List<ProjectFile> ReadFiles(string folder, string root) => FileTools
-        .FilesUnder(folder, skipNestedProjects: true)
-        .Order(StringComparer.Ordinal)
-        .Select(file =>
+    private static List<ProjectFile> ReadFiles(string folder, string root)
+    {
+        var files = new List<ProjectFile>();
+        long total = 0;
+        foreach (var file in FileTools.FilesUnder(folder, skipNestedProjects: true).Order(StringComparer.Ordinal))
         {
             var relative = FileTools.Relative(root, file);
-            if (!CodeExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)) return new(relative, []);
+            if (!CodeExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+            {
+                files.Add(new(relative, []));
+                continue;
+            }
+
             try
             {
-                return new ProjectFile(relative, File.ReadAllLines(file));
+                var size = FileTools.CheckSize(file);
+                if (total + size > MaxProjectBytes) throw new IOException("The project has too much code to scan, so some files were skipped.");
+                total += size;
+                files.Add(new(relative, File.ReadAllLines(file)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return new(relative, [], e.Message);
+                files.Add(new(relative, [], e.Message));
             }
-        }).ToList();
+        }
+        return files;
+    }
 
     private static List<string> ReadFrameworks(string path, XDocument xml)
     {
@@ -111,7 +123,7 @@ public static partial class ProjectReader
         for (var folder = Directory.GetParent(projectPath); folder is not null; folder = folder.Parent)
         {
             var candidate = Path.Combine(folder.FullName, name);
-            if (File.Exists(candidate)) return candidate;
+            if (File.Exists(candidate) && !FileTools.IsLink(candidate)) return candidate;
         }
         return null;
     }

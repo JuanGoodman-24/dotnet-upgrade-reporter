@@ -65,7 +65,7 @@ public sealed class ScannerTests : IDisposable
         var titles = project.Findings.Select(f => f.Title).ToList();
         Assert.Contains("Old project file format", titles);
         Assert.Contains("Uses packages.config", titles);
-        Assert.Contains("Depends on System.Web", titles);
+        Assert.Contains("References System.Web", titles);
         Assert.Contains("ASP.NET MVC 5 or earlier", titles);
     }
 
@@ -149,6 +149,43 @@ public sealed class ScannerTests : IDisposable
     {
         Add("A.csproj", """<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><Project>&e;</Project>""");
         Assert.Equal("Project could not be read", Assert.Single(ScanOne().Findings).Title);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Skips_projects_outside_the_solution_folder_unless_allowed(bool includeOutside)
+    {
+        var solution = Add("in/App.slnx", """<Solution><Project Path="../out/A.csproj" /></Solution>""");
+        Add("out/A.csproj", Sdk(Target("net10.0")));
+        Add("out/A.cs", "BinaryFormatter f;");
+
+        var project = Assert.Single(new ProjectScanner(Today, includeOutside).Scan(solution).Projects);
+
+        Assert.Equal(includeOutside ? "Uses BinaryFormatter" : "Project could not be read", Assert.Single(project.Findings).Title);
+    }
+
+    [Fact]
+    public void Does_not_follow_links_out_of_the_solution_folder()
+    {
+        if (OperatingSystem.IsWindows()) return; // Creating links there needs extra rights.
+        var solution = Add("in/App.slnx", """<Solution><Project Path="link/A.csproj" /></Solution>""");
+        var target = Add("out/A.csproj", Sdk(Target("net10.0")));
+        Directory.CreateSymbolicLink(Path.Combine(_root, "in", "link"), Path.GetDirectoryName(target)!);
+
+        Assert.Contains("outside", Assert.Single(ScanOne(solution).Findings).Advice);
+    }
+
+    [Fact]
+    public void Skips_oversized_files()
+    {
+        Add("A.csproj", Sdk(Target("net10.0")));
+        using (var file = File.Create(Path.Combine(_root, "Huge.cs"))) file.SetLength(11 * 1024 * 1024);
+
+        var finding = Assert.Single(ScanOne().Findings);
+
+        Assert.Equal("Some source files could not be read", finding.Title);
+        Assert.Contains("10 MB", finding.Advice);
     }
 
     [Fact]

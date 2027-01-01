@@ -35,15 +35,22 @@ public sealed record ProjectReport(
     public int Blockers => Findings.Count(f => f.Severity == Severity.Blocker);
     public int Warnings => Findings.Count(f => f.Severity == Severity.Warning);
 
-    public string Status => Blockers > 0 ? "Blocked" : Warnings > 0 ? "Needs work" : "No known issues";
+    /// <summary>True when the project has no modern .NET or .NET Standard target yet.</summary>
+    public bool IsFrameworkOnly => Frameworks.Count > 0 && Frameworks.All(SupportCatalog.IsNetFramework);
+
+    public string Status =>
+        Blockers > 0 ? "Blocked" :
+        Warnings > 0 ? "Needs work" :
+        IsFrameworkOnly ? "Ready to upgrade" : "No known issues";
 }
 
 public sealed record ScanReport(string Name, DateOnly Date, IReadOnlyList<ProjectReport> Projects)
 {
-    public int Blocked => Projects.Count(p => p.Blockers > 0);
-    public int NeedsWork => Projects.Count(p => p.Blockers == 0 && p.Warnings > 0);
+    public int Blocked => Count("Blocked");
 
     public string Summary =>
-        $"{Projects.Count} project(s) scanned: {Blocked} blocked, {NeedsWork} needing work, " +
-        $"{Projects.Count - Blocked - NeedsWork} with no known issues.";
+        $"{Projects.Count} project(s) scanned: {Blocked} blocked, {Count("Needs work")} needing work, " +
+        $"{Count("Ready to upgrade")} ready to upgrade, {Count("No known issues")} with no known issues.";
+
+    private int Count(string status) => Projects.Count(p => p.Status == status);
 }

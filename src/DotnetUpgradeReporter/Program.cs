@@ -8,6 +8,7 @@ const string Usage = """
 
       path                  Folder, .sln, .slnx or project file (default: current folder)
       -o, --output <file>   Report file, replaced if it exists (default: upgrade-report.html)
+      --include-outside     Also read projects that a solution lists outside its folder
       --fail-on-blockers    Exit with code 1 if any blockers are found
       -h, --help            Show this help
     """;
@@ -15,6 +16,7 @@ const string Usage = """
 string? path = null;
 var output = "upgrade-report.html";
 var failOnBlockers = false;
+var includeOutside = false;
 
 for (var i = 0; i < args.Length; i++)
 {
@@ -25,6 +27,9 @@ for (var i = 0; i < args.Length; i++)
             return 0;
         case "-o" or "--output" when i + 1 < args.Length:
             output = args[++i];
+            break;
+        case "--include-outside":
+            includeOutside = true;
             break;
         case "--fail-on-blockers":
             failOnBlockers = true;
@@ -40,7 +45,7 @@ for (var i = 0; i < args.Length; i++)
 
 try
 {
-    var report = new ProjectScanner(DateOnly.FromDateTime(DateTime.Today)).Scan(path ?? ".");
+    var report = new ProjectScanner(DateOnly.FromDateTime(DateTime.Today), includeOutside).Scan(path ?? ".");
     File.WriteAllText(output, HtmlReport.Render(report));
 
     Console.WriteLine(report.Summary);

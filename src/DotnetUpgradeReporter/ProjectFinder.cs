@@ -22,6 +22,7 @@ public static partial class ProjectFinder
         }
         else if (File.Exists(path))
         {
+            FileTools.CheckSize(path);
             root = Path.GetDirectoryName(path)!;
             projects = Path.GetExtension(path).ToLowerInvariant() switch
             {

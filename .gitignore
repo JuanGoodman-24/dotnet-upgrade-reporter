@@ -482,4 +482,5 @@ $RECYCLE.BIN/
 *.swp
 
 # Generated reports
-upgrade-report.html
+*upgrade-report*.html
+/reports/

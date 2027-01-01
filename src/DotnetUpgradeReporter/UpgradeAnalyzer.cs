@@ -7,7 +7,8 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
     {
         List<Finding> findings = project.ReadError is { } error
             ? [new(Severity.Warning, "Project could not be read", error, project.Path)]
-            : [.. CheckProject(project), .. CheckPackages(project), .. CheckReferences(project), .. CheckFiles(project)];
+            : [.. CheckProject(project), .. Group(CheckPackages(project), "package"),
+                .. CheckReferences(project), .. Group(CheckFiles(project), "file")];
 
         return new(project.Name, project.Path, project.Frameworks, project.Packages,
             findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Title, StringComparer.Ordinal).ToList());
@@ -62,17 +63,18 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
         }
     }
 
-    /// <summary>Reports each problem once per project: where it first appears, and how many files have it.</summary>
     private IEnumerable<Finding> CheckFiles(ProjectData project)
     {
         var usesFramework = UsesNetFramework(project);
-        return project.Files
-            .SelectMany(file => CheckFile(file, usesFramework))
-            .GroupBy(f => f.Title)
-            .Select(g => g.Count() == 1
-                ? g.First()
-                : g.First() with { Location = $"{g.First().Location} and {g.Count() - 1} more file(s)" });
+        return project.Files.SelectMany(file => CheckFile(file, usesFramework));
     }
+
+    /// <summary>Reports each problem once per project: where it first appears, and how many more places have it.</summary>
+    private static IEnumerable<Finding> Group(IEnumerable<Finding> findings, string unit) => findings
+        .GroupBy(f => f.Title)
+        .Select(g => g.Count() == 1
+            ? g.First()
+            : g.First() with { Location = $"{g.First().Location} and {g.Count() - 1} more {unit}(s)" });
 
     private IEnumerable<Finding> CheckFile(ProjectFile file, bool usesFramework)
     {
