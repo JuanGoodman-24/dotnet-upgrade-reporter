@@ -78,8 +78,8 @@ public static class Rules
             "Move to Azure.Messaging.ServiceBus."),
         new("WindowsAzure.ServiceBus", Severity.Warning, "WindowsAzure.ServiceBus is deprecated",
             "Move to Azure.Messaging.ServiceBus."),
-        new("Microsoft.IdentityModel.Clients.ActiveDirectory", Severity.Warning, "ADAL is deprecated",
-            "Move sign-in code to MSAL (Microsoft.Identity.Client)."),
+        new("Microsoft.IdentityModel.Clients.ActiveDirectory", Severity.Warning, "Microsoft.IdentityModel.Clients.ActiveDirectory is deprecated",
+            "Move this sign-in code (ADAL) to MSAL, in Microsoft.Identity.Client."),
     ];
 
     private static ReferenceRule[] ReferenceRules() =>

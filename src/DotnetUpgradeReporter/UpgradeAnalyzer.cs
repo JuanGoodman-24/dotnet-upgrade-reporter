@@ -15,11 +15,15 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
             ];
 
         return new(project.Name, project.Path, project.Frameworks, project.Packages,
-            findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Title, StringComparer.Ordinal).ToList())
+            Sort(findings))
         {
             DependsOn = project.DependsOn,
         };
     }
+
+    /// <summary>Most severe first, then by title.</summary>
+    public static IReadOnlyList<Finding> Sort(IEnumerable<Finding> findings) =>
+        findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Title, StringComparer.Ordinal).ToList();
 
     private IEnumerable<Finding> CheckProject(ProjectData project)
     {

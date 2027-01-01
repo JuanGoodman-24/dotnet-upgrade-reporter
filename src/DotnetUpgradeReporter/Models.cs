@@ -62,6 +62,9 @@ public sealed record ProjectReport(
 
 public sealed record ScanReport(string Name, DateOnly Date, IReadOnlyList<ProjectReport> Projects)
 {
+    /// <summary>What the optional online checks covered, and what they couldn't.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
     public int Blocked => Count("Blocked");
 
     public string Summary =>

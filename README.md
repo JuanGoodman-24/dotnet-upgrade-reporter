@@ -15,7 +15,7 @@ It finds:
 
 It then suggests an upgrade plan: which projects to upgrade first, a rough effort size, and a checklist for each one.
 
-The scan runs locally and only reads files. It never builds, restores, runs or uploads your code. Files over 10 MB are skipped and noted in the report.
+The scan runs locally and only reads files. It never builds, restores, runs or uploads your code, and it stays offline unless you turn on one of the NuGet checks below. Files over 10 MB are skipped and noted in the report.
 
 Reports describe weak points in a codebase, so treat them as confidential.
 
@@ -41,13 +41,15 @@ Then open `upgrade-report.html`. To scan your own code, pass a folder, `.sln`, `
 |---|---|
 | `-o`, `--output <file>` | Where to write the report. An existing file is replaced. |
 | `--include-outside` | Also read projects that a solution lists outside its own folder. Use it only with code you trust. |
+| `--check-vulnerabilities` | Check package versions against NuGet's public vulnerability list. The list is downloaded and compared on your computer, so nothing about your code is sent. |
+| `--check-deprecated` | Look up each package on nuget.org. **This sends your package names to NuGet**, including the names of private packages. |
 | `--fail-on-blockers` | Exit with code 1 if there are blockers, for use in CI |
 
 Exit code 2 means the scan could not run.
 
 ## Limits
 
-This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It covers C#, VB and F# projects, not C++. It doesn't evaluate MSBuild conditions, check packages' own dependencies, or look for every known vulnerability. Effort sizes reflect how many problems were found, not how long they take to fix. Support dates are built in and were last checked on 31 December 2026.
+This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It covers C#, VB and F# projects, not C++. It doesn't evaluate MSBuild conditions, or check packages' own dependencies. Without `--check-vulnerabilities`, it only knows about a few vulnerable packages. Effort sizes reflect how many problems were found, not how long they take to fix. Support dates are built in and were last checked on 31 December 2026.
 
 ## Develop
 

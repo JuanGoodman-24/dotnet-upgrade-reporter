@@ -27,6 +27,7 @@ public static class HtmlReport
             <p class="muted">{E(report.Name)} · {report.Date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}</p>
             <p class="lead">{E(report.Summary)}</p>
             <p class="muted">Ready to upgrade means the project still runs only on .NET Framework, but this scan found nothing in the way.</p>
+            {string.Concat(report.Notes.Select(n => $"<p class=\"muted\">{E(n)}</p>"))}
             <div class="scroll"><table>
             <thead><tr><th>Project</th><th>Framework</th><th>Status</th><th>Blockers</th><th>Warnings</th></tr></thead>
             <tbody>
