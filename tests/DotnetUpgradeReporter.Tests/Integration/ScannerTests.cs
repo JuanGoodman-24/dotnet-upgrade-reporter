@@ -215,6 +215,10 @@ public sealed class ScannerTests : IDisposable
     }
 
     [Fact]
+    public void Unsupported_file_type_is_an_error() =>
+        Assert.Throws<ArgumentException>(() => new ProjectScanner(Today).Scan(Add("notes.txt", "")));
+
+    [Fact]
     public void Empty_folder_is_an_error() =>
         Assert.Throws<ArgumentException>(() => new ProjectScanner(Today).Scan(_root));
 }
