@@ -82,10 +82,11 @@ jobs:
         with:
           name: release-files
           path: files
-      - name: Check and unzip the download
-        run: |
-          (cd files && sha256sum -c SHA256SUMS.txt)
-          unzip "files/dotnet-upgrade-reporter-$VERSION-win-x64.zip" -d app
+      - name: Check the download
+        run: cd files && sha256sum -c SHA256SUMS.txt
+      - name: Unzip the app
+        shell: pwsh
+        run: Expand-Archive "files/dotnet-upgrade-reporter-$env:VERSION-win-x64.zip" -DestinationPath app
       - name: Scan the sample app
         run: |
           app/DotnetUpgradeReporter.exe samples/LegacyShop/LegacyShop.slnx -o report.html
