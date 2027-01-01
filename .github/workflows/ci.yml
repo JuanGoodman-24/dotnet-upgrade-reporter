@@ -48,3 +48,26 @@ jobs:
         run: dotnet test -c Release --no-build
       - name: Scan the sample app
         run: dotnet run -c Release --no-build --project src/DotnetUpgradeReporter -- samples/LegacyShop/LegacyShop.slnx
+
+  container:
+    name: Test the container
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t dotnet-upgrade-reporter .
+      - name: Check that it doesn't run as an administrator
+        run: |
+          user=$(docker image inspect --format '{{.Config.User}}' dotnet-upgrade-reporter)
+          echo "Runs as: $user"
+          [[ -n "$user" && "$user" != 0 && "$user" != root ]]
+      - name: Scan the sample app in a locked-down container
+        run: |
+          mkdir reports
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" -v "$PWD/samples/LegacyShop:/code:ro" -v "$PWD/reports:/reports" \
+            dotnet-upgrade-reporter
+          grep -q "Suggested upgrade plan" reports/upgrade-report.html

@@ -20,33 +20,6 @@ public sealed class ScannerTests : IDisposable
     private ProjectReport ScanOne(string? path = null) =>
         Assert.Single(new ProjectScanner(Today).Scan(path ?? _root).Projects);
 
-    [Theory]
-    [InlineData("net8.0", "out of support")]
-    [InlineData("net8.0-windows", "out of support")]
-    [InlineData("net462", "loses support soon")]
-    [InlineData("net48", "only as part of Windows")]
-    [InlineData("net99.0", "unknown")]
-    public void Flags_framework_support(string tfm, string expected) =>
-        Assert.Contains(expected, SupportCatalog.Check(tfm, Today, "x")!.Title);
-
-    [Theory]
-    [InlineData("net10.0")]
-    [InlineData("netstandard2.0")]
-    public void Accepts_current_frameworks(string tfm) => Assert.Null(SupportCatalog.Check(tfm, Today, "x"));
-
-    [Fact]
-    public void Framework_is_still_supported_on_its_last_day() =>
-        Assert.Contains("soon", SupportCatalog.Check("net462", new(2027, 1, 12), "x")!.Title);
-
-    [Theory]
-    [InlineData("net48", true)]
-    [InlineData("net472", true)]
-    [InlineData("net10.0", false)]
-    [InlineData("netstandard2.0", false)]
-    [InlineData("netcoreapp3.1", false)]
-    public void Recognizes_net_framework(string tfm, bool expected) =>
-        Assert.Equal(expected, SupportCatalog.IsNetFramework(tfm));
-
     [Fact]
     public void Reads_a_legacy_project()
     {
@@ -244,28 +217,4 @@ public sealed class ScannerTests : IDisposable
     [Fact]
     public void Empty_folder_is_an_error() =>
         Assert.Throws<ArgumentException>(() => new ProjectScanner(Today).Scan(_root));
-
-    [Fact]
-    public void Html_shows_the_plan_and_checklist()
-    {
-        var core = new ProjectReport("Core", "Core", ["net48"], [], []);
-        var web = new ProjectReport("Web", "Web", ["net48"], [], [new(Severity.Blocker, "Problem", "", "")]) { DependsOn = ["Core"] };
-        var html = HtmlReport.Render(new("n", Today, [web, core]));
-
-        Assert.Contains("""<h3>Stage 1</h3>""", html);
-        Assert.Contains("""<tr><td><a href="#p1">Core</a></td><td>Small</td>""", html);
-        Assert.Contains("""<tr><td><a href="#p0">Web</a></td><td>Medium</td><td>1 type of blocker in 1 place</td><td>Core</td></tr>""", html);
-        Assert.Contains("<h3>Checklist</h3><ol><li>", html);
-    }
-
-    [Fact]
-    public void Html_escapes_scanned_text()
-    {
-        var project = new ProjectReport("<script>alert(1)</script>", "a", ["net10.0"], [],
-            [new(Severity.Info, "<b>t</b>", "a & b", "\"x\"")]);
-        var html = HtmlReport.Render(new("n", Today, [project]));
-        Assert.DoesNotContain("<script>", html);
-        Assert.DoesNotContain("<b>", html);
-        Assert.Contains("a &amp; b", html);
-    }
 }

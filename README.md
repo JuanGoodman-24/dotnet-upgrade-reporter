@@ -37,6 +37,22 @@ dotnet run --project src/DotnetUpgradeReporter -- samples/LegacyShop/LegacyShop.
 
 Then open `upgrade-report.html`. To scan your own code, pass a folder, `.sln`, `.slnx` or project file.
 
+### Run it in a container
+
+To scan code you don't trust, a container adds a second layer of protection. This one has no network access and can only read the code:
+
+```sh
+docker build -t dotnet-upgrade-reporter .
+mkdir -p reports
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --user "$(id -u):$(id -g)" -v "/path/to/your/project:/code:ro" -v "$PWD/reports:/reports" \
+  dotnet-upgrade-reporter
+```
+
+The report is saved in `reports`. The NuGet checks need network access, so they don't work with `--network none`.
+
+### Options
+
 | Option | Effect |
 |---|---|
 | `-o`, `--output <file>` | Where to write the report. An existing file is replaced. |
@@ -57,7 +73,15 @@ This is a first look, not a full assessment. It uses text and XML searches, so i
 dotnet test
 ```
 
-Every push to `main` and every pull request is tested on Windows and Linux. To include macOS, run the CI workflow by hand from the Actions tab.
+There are three kinds of tests:
+
+| Folder | What it tests |
+|---|---|
+| `Unit` | One part at a time, using data in memory |
+| `Integration` | Parts working together, with real files and a stand-in for NuGet |
+| `EndToEnd` | The finished tool, run as a separate program |
+
+Every push to `main` and every pull request is tested on Windows and Linux, and in a container. A weekly run checks that the real NuGet service still works with the tool. To include macOS, run the CI workflow by hand from the Actions tab.
 
 To publish a release, push a version tag from `main`:
 
