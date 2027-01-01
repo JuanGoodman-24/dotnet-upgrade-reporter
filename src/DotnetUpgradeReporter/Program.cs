@@ -1,85 +1,52 @@
-using System.Text.Json;
 using System.Xml;
 using DotnetUpgradeReporter;
 
-const string Usage = """
-    Creates a plain-English upgrade report for a .NET codebase.
-
-    Usage: dotnet-upgrade-reporter [path] [options]
-
-      path                  Folder, .sln, .slnx or project file (default: current folder)
-      -o, --output <file>   Report file, replaced if it exists (default: upgrade-report.html)
-      --include-outside     Also read projects that a solution lists outside its folder
-      --check-vulnerabilities
-                            Download NuGet's public list and check package versions against it.
-                            Sends nothing about your code.
-      --check-deprecated    Look up each package on nuget.org. Sends your package names to NuGet.
-      --fail-on-blockers    Exit with code 1 if any blockers are found
-      -h, --help            Show this help
-    """;
-
-string? path = null;
-var output = "upgrade-report.html";
-var failOnBlockers = false;
-var includeOutside = false;
-var checkVulnerabilities = false;
-var checkDeprecated = false;
-
-for (var i = 0; i < args.Length; i++)
-{
-    switch (args[i])
-    {
-        case "-h" or "--help":
-            Console.WriteLine(Usage);
-            return 0;
-        case "-o" or "--output" when i + 1 < args.Length:
-            output = args[++i];
-            break;
-        case "--include-outside":
-            includeOutside = true;
-            break;
-        case "--check-vulnerabilities":
-            checkVulnerabilities = true;
-            break;
-        case "--check-deprecated":
-            checkDeprecated = true;
-            break;
-        case "--fail-on-blockers":
-            failOnBlockers = true;
-            break;
-        case var arg when !arg.StartsWith('-') && path is null:
-            path = arg;
-            break;
-        default:
-            Console.Error.WriteLine($"Unexpected argument: {args[i]}\n\n{Usage}");
-            return 2;
-    }
-}
+const int Success = 0;
+const int BlockersFound = 1;
+const int Failed = 2;
 
 try
 {
-    var report = new ProjectScanner(DateOnly.FromDateTime(DateTime.Today), includeOutside).Scan(path ?? ".");
-    if (checkVulnerabilities || checkDeprecated)
+    var options = CommandLine.Parse(args);
+    if (options.ShowHelp)
     {
-        using var nuget = new NuGetClient();
-        if (checkVulnerabilities) report = PackageChecker.AddVulnerabilities(report, await nuget.GetAdvisoriesAsync());
-        if (checkDeprecated) report = PackageChecker.AddDeprecations(report, await nuget.GetDeprecationsAsync(PackageChecker.Packages(report)));
+        Console.WriteLine(CommandLine.Usage);
+        return Success;
     }
-    File.WriteAllText(output, HtmlReport.Render(report));
+
+    var report = new ProjectScanner(DateOnly.FromDateTime(DateTime.Today), options.IncludeOutside).Scan(options.Path);
+    report = await AddNuGetChecksAsync(report, options);
+    File.WriteAllText(options.Output, HtmlReport.Render(report));
 
     Console.WriteLine(report.Summary);
     foreach (var note in report.Notes) Console.WriteLine(note);
-    Console.WriteLine($"Report: {Path.GetFullPath(output)}");
-    return failOnBlockers && report.Blocked > 0 ? 1 : 0;
+    Console.WriteLine($"Report: {Path.GetFullPath(options.Output)}");
+    return options.FailOnBlockers && report.Blocked > 0 ? BlockersFound : Success;
 }
-catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+catch (HttpRequestException e)
 {
     // Stop instead of writing a report that looks as if the check had passed.
     Console.Error.WriteLine($"Error: The NuGet check failed, so no report was written. {e.Message}");
-    return 2;
+    return Failed;
 }
 catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or XmlException)
 {
     Console.Error.WriteLine($"Error: {e.Message}");
-    return 2;
+    return Failed;
+}
+
+static async Task<ScanReport> AddNuGetChecksAsync(ScanReport report, CommandLine options)
+{
+    if (!options.CheckVulnerabilities && !options.CheckDeprecated) return report;
+
+    using var nuget = new NuGetClient();
+    if (options.CheckVulnerabilities)
+    {
+        report = PackageChecker.AddVulnerabilities(report, await nuget.GetAdvisoriesAsync());
+    }
+    if (options.CheckDeprecated)
+    {
+        report = PackageChecker.AddDeprecations(report, await nuget.GetDeprecationsAsync(PackageChecker.Packages(report)));
+    }
+    return report;
 }

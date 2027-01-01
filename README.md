@@ -68,6 +68,17 @@ git push origin v0.1.0
 
 This tests the code again and runs the packaged app on Windows. If that works, it adds a .NET tool package, the Windows app and checksums to the Releases page. To practice without publishing, run the Release workflow by hand from the Actions tab.
 
-Rules live in `src/DotnetUpgradeReporter/Rules.cs`, support dates in `SupportCatalog.cs`, and the upgrade order and effort sizes in `UpgradePlanner.cs`.
+The code in `src/DotnetUpgradeReporter` follows the steps of a scan:
+
+| Folder | Job |
+|---|---|
+| `Scanning` | Finds projects and reads them as plain data. The only code that reads the scanned files. |
+| `Analysis` | Applies the rules, support dates and upgrade plan to that data |
+| `NuGetChecks` | The optional package checks. The only code that goes online. |
+| `Reporting` | Writes the HTML report |
+
+To add a rule, add an entry to `Analysis/Rules.cs`.
+
+To report a security problem, see the [security policy](SECURITY.md).
 
 See the [roadmap](ROADMAP.md) for what's next. Licensed under [MIT](LICENSE).

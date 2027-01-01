@@ -91,6 +91,10 @@ public class PackageCheckerTests
     [InlineData("""[{"@id":"https://evil.test/x.json"}]""")]
     [InlineData("""[{"@id":"http://api.nuget.org/x.json"}]""")]
     [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    [InlineData("""[{"id":1}]""")]
+    [InlineData("""[{"@id":null}]""")]
     public async Task Rejects_bad_answers_instead_of_reporting_all_clear(string index)
     {
         using var client = new NuGetClient(new FakeNuGet(new() { [Index] = index }));
