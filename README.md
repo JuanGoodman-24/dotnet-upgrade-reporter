@@ -9,6 +9,8 @@ It finds:
 - packages that are deprecated, vulnerable or tied to .NET Framework
 - technologies with no direct replacement, such as Web Forms, Remoting and `BinaryFormatter`
 
+It then suggests an upgrade plan: which projects to upgrade first, a rough effort size, and a checklist for each one.
+
 The scan runs locally and only reads files. It never builds, restores, runs or uploads your code. Files over 10 MB are skipped and noted in the report.
 
 Reports describe weak points in a codebase, so treat them as confidential.
@@ -33,7 +35,7 @@ Exit code 2 means the scan could not run.
 
 ## Limits
 
-This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It doesn't evaluate MSBuild conditions, check packages' own dependencies, or look for every known vulnerability. Support dates are built in and were last checked on 31 December 2026.
+This is a first look, not a full assessment. It uses text and XML searches, so it can miss problems or flag code that is never used. It doesn't evaluate MSBuild conditions, check packages' own dependencies, or look for every known vulnerability. Effort sizes reflect how many problems were found, not how long they take to fix. Support dates are built in and were last checked on 31 December 2026.
 
 ## Develop
 
@@ -41,6 +43,6 @@ This is a first look, not a full assessment. It uses text and XML searches, so i
 dotnet test
 ```
 
-Rules live in `src/DotnetUpgradeReporter/Rules.cs`, and support dates in `SupportCatalog.cs`.
+Rules live in `src/DotnetUpgradeReporter/Rules.cs`, support dates in `SupportCatalog.cs`, and the upgrade order and effort sizes in `UpgradePlanner.cs`.
 
 See the [roadmap](ROADMAP.md) for what's next. Licensed under [MIT](LICENSE).

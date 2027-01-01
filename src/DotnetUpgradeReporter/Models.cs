@@ -14,6 +14,8 @@ public sealed record ProjectData(string Name, string Path)
     public IReadOnlyList<string> Frameworks { get; init; } = [];
     public IReadOnlyList<PackageRef> Packages { get; init; } = [];
     public IReadOnlyList<string> References { get; init; } = [];
+    /// <summary>Paths of referenced projects, relative to the scanned folder.</summary>
+    public IReadOnlyList<string> DependsOn { get; init; } = [];
     public IReadOnlyList<ProjectFile> Files { get; init; } = [];
     public bool IsSdkStyle { get; init; } = true;
     public string? PackagesConfigPath { get; init; }
@@ -22,8 +24,17 @@ public sealed record ProjectData(string Name, string Path)
     public string? ReadError { get; init; }
 }
 
+/// <summary>The part of a project a finding is about, used to order the upgrade steps.</summary>
+public enum FindingKind { Framework, ProjectFormat, Package, Code }
+
 /// <param name="Location">File, or file:line, relative to the scanned folder.</param>
-public sealed record Finding(Severity Severity, string Title, string Advice, string Location);
+public sealed record Finding(Severity Severity, string Title, string Advice, string Location)
+{
+    public FindingKind Kind { get; init; }
+
+    /// <summary>How many files or packages have this problem.</summary>
+    public int Places { get; init; } = 1;
+}
 
 public sealed record ProjectReport(
     string Name,
@@ -32,6 +43,11 @@ public sealed record ProjectReport(
     IReadOnlyList<PackageRef> Packages,
     IReadOnlyList<Finding> Findings)
 {
+    public const string NoKnownIssues = "No known issues";
+
+    /// <summary>Paths of referenced projects, relative to the scanned folder.</summary>
+    public IReadOnlyList<string> DependsOn { get; init; } = [];
+
     public int Blockers => Findings.Count(f => f.Severity == Severity.Blocker);
     public int Warnings => Findings.Count(f => f.Severity == Severity.Warning);
 
@@ -41,7 +57,7 @@ public sealed record ProjectReport(
     public string Status =>
         Blockers > 0 ? "Blocked" :
         Warnings > 0 ? "Needs work" :
-        IsFrameworkOnly ? "Ready to upgrade" : "No known issues";
+        IsFrameworkOnly ? "Ready to upgrade" : NoKnownIssues;
 }
 
 public sealed record ScanReport(string Name, DateOnly Date, IReadOnlyList<ProjectReport> Projects)
@@ -50,7 +66,7 @@ public sealed record ScanReport(string Name, DateOnly Date, IReadOnlyList<Projec
 
     public string Summary =>
         $"{Projects.Count} project(s) scanned: {Blocked} blocked, {Count("Needs work")} needing work, " +
-        $"{Count("Ready to upgrade")} ready to upgrade, {Count("No known issues")} with no known issues.";
+        $"{Count("Ready to upgrade")} ready to upgrade, {Count(ProjectReport.NoKnownIssues)} with no known issues.";
 
     private int Count(string status) => Projects.Count(p => p.Status == status);
 }

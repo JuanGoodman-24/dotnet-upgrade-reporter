@@ -91,6 +91,15 @@ public sealed class ScannerTests : IDisposable
     }
 
     [Fact]
+    public void Reads_project_references()
+    {
+        Add("Core/Core.csproj", Sdk(Target("net10.0")));
+        Add("Web/Web.csproj", Sdk(Target("net10.0") + """<ItemGroup><ProjectReference Include="..\Core\Core.csproj" /></ItemGroup>"""));
+        var web = new ProjectScanner(Today).Scan(_root).Projects.Single(p => p.Name == "Web");
+        Assert.Equal(["Core/Core.csproj"], web.DependsOn);
+    }
+
+    [Fact]
     public void Resolves_properties_and_multiple_targets()
     {
         Add("A.csproj", Sdk("<PropertyGroup><Modern>net10.0</Modern><TargetFrameworks>net48;$(Modern)</TargetFrameworks></PropertyGroup>"));

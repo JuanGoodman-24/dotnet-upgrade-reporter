@@ -29,6 +29,7 @@ public static partial class ProjectReader
                 Frameworks = ReadFrameworks(path, xml),
                 Packages = ReadPackages(path, xml, packagesConfig),
                 References = Items(xml, "Reference").Select(r => r.Split(',')[0].Trim()).ToList(),
+                DependsOn = ReadDependencies(path, root, xml),
                 Files = ReadFiles(Path.GetDirectoryName(path)!, root),
                 IsSdkStyle = IsSdkStyle(xml),
                 PackagesConfigPath = packagesConfig is null ? null : FileTools.Relative(root, packagesConfig),
@@ -39,6 +40,13 @@ public static partial class ProjectReader
             return project with { ReadError = e.Message };
         }
     }
+
+    private static List<string> ReadDependencies(string path, string root, XDocument xml) => Items(xml, "ProjectReference")
+        .SelectMany(i => i.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(i => FileTools.IsProject(i) && !i.Contains("$("))
+        .Select(i => Path.Combine(Path.GetDirectoryName(path)!, i.Replace('\\', Path.DirectorySeparatorChar)))
+        .Select(i => FileTools.Relative(root, Path.GetFullPath(i)))
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     private static List<ProjectFile> ReadFiles(string folder, string root)
     {

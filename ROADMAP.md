@@ -5,7 +5,7 @@
 - [x] Try it on three open-source .NET Framework codebases and fix wrong or missing findings
 - [ ] Try it on two more, including a desktop app
 - [ ] Look up deprecated and vulnerable packages from NuGet, as an opt-in online check
-- [ ] Add a suggested upgrade order based on project references
+- [x] Add a suggested upgrade order, effort sizes and checklists
 - [ ] Run tests in GitHub Actions on Windows, macOS and Linux
 - [ ] Add a screenshot and sample report to the README
 - [ ] Publish version 1.0 as a .NET tool on NuGet

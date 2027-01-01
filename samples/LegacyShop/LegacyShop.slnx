@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Shop.Core/Shop.Core.csproj" />
+  <Project Path="Shop.Data/Shop.Data.csproj" />
   <Project Path="Shop.Jobs/Shop.Jobs.csproj" />
   <Project Path="Shop.Web/Shop.Web.csproj" />
 </Solution>

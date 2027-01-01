@@ -10,6 +10,9 @@ namespace DotnetUpgradeReporter;
 /// </summary>
 public static partial class SupportCatalog
 {
+    /// <summary>The current long-term support release.</summary>
+    public const string RecommendedTarget = "net10.0";
+
     private const int SoonDays = 180;
 
     private static readonly Dictionary<string, DateOnly> EndDates = new(StringComparer.OrdinalIgnoreCase)

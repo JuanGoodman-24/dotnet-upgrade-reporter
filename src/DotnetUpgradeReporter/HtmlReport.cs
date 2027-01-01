@@ -10,6 +10,7 @@ public static class HtmlReport
     public static string Render(ScanReport report)
     {
         var projects = report.Projects;
+        var plan = UpgradePlanner.Plan(projects);
         var html = new StringBuilder();
 
         html.Append($"""
@@ -38,11 +39,17 @@ public static class HtmlReport
             html.AppendLine($"""<tr><td><a href="#p{i}">{E(p.Name)}</a></td><td>{E(Frameworks(p))}</td><td>{E(p.Status)}</td><td>{p.Blockers}</td><td>{p.Warnings}</td></tr>""");
         }
         html.AppendLine("</tbody></table></div>");
+        AppendPlan(html, plan, projects);
 
         for (var i = 0; i < projects.Count; i++)
         {
             var p = projects[i];
             html.AppendLine($"""<section id="p{i}"><h2>{E(p.Name)}</h2><p class="muted">{E(p.Path)} · {E(Frameworks(p))} · {p.Packages.Count} direct package(s)</p>""");
+            if (plan.FirstOrDefault(item => item.Project == p) is { } planned)
+            {
+                html.AppendLine($"<h3>Checklist</h3><ol>{string.Concat(planned.Checklist.Select(step => $"<li>{E(step)}</li>"))}</ol>");
+                if (p.Findings.Count > 0) html.AppendLine("<h3>Findings</h3>");
+            }
             if (p.Findings.Count == 0) html.AppendLine("<p>No known upgrade issues found.</p>");
             foreach (var f in p.Findings)
             {
@@ -60,6 +67,30 @@ public static class HtmlReport
         return html.ToString();
     }
 
+    private static void AppendPlan(StringBuilder html, IReadOnlyList<PlanItem> plan, IReadOnlyList<ProjectReport> projects)
+    {
+        if (plan.Count == 0) return;
+
+        html.AppendLine("""
+            <section><h2>Suggested upgrade plan</h2>
+            <p>Work through the stages in order. Projects in the same stage don't depend on each other, so they can be upgraded at the same time. Effort is a rough size based on the findings, not a time estimate.</p>
+            """);
+        foreach (var stage in plan.GroupBy(i => i.Stage))
+        {
+            html.AppendLine($"""<h3>Stage {stage.Key}</h3><div class="scroll"><table><thead><tr><th>Project</th><th>Effort</th><th>Why</th><th>Waits for</th></tr></thead><tbody>""");
+            foreach (var item in stage)
+            {
+                var index = projects.TakeWhile(p => p != item.Project).Count();
+                html.AppendLine($"""<tr><td><a href="#p{index}">{E(item.Project.Name)}</a></td><td>{item.Effort}</td><td>{E(item.Why)}</td><td>{E(Shorten(item.WaitsFor))}</td></tr>""");
+            }
+            html.AppendLine("</tbody></table></div>");
+        }
+        html.AppendLine("</section>");
+    }
+
+    private static string Shorten(IReadOnlyList<string> names) =>
+        names.Count == 0 ? "–" : string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" and {names.Count - 3} more" : "");
+
     private static string Frameworks(ProjectReport p) => p.Frameworks.Count == 0 ? "Unknown" : string.Join(", ", p.Frameworks);
 
     private static string E(string text) => WebUtility.HtmlEncode(text);
@@ -74,6 +105,7 @@ public static class HtmlReport
         th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
         a{color:light-dark(#0b57c2,#8ab8ff)}
         article{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:12px 0;break-inside:avoid}
+        section>h3{margin:20px 0 6px}ol{margin:4px 0 16px;padding-left:24px}td{vertical-align:top}
         article p{margin:4px 0}article span{font-size:.8rem;padding:2px 8px;border-radius:4px;margin-right:6px}
         .blocker span{background:#b3261e;color:#fff}.warning span{background:#ffd479;color:#3b2900}
         .info span{background:light-dark(#dfe5ee,#3a4352)}

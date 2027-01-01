@@ -7,11 +7,18 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
     {
         List<Finding> findings = project.ReadError is { } error
             ? [new(Severity.Warning, "Project could not be read", error, project.Path)]
-            : [.. CheckProject(project), .. Group(CheckPackages(project), "package"),
-                .. CheckReferences(project), .. Group(CheckFiles(project), "file")];
+            : [
+                .. CheckProject(project),
+                .. Group(CheckPackages(project), "package", FindingKind.Package),
+                .. Group(CheckReferences(project), "reference", FindingKind.Code),
+                .. Group(CheckFiles(project), "file", FindingKind.Code),
+            ];
 
         return new(project.Name, project.Path, project.Frameworks, project.Packages,
-            findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Title, StringComparer.Ordinal).ToList());
+            findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Title, StringComparer.Ordinal).ToList())
+        {
+            DependsOn = project.DependsOn,
+        };
     }
 
     private IEnumerable<Finding> CheckProject(ProjectData project)
@@ -30,13 +37,13 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
         if (!project.IsSdkStyle)
         {
             yield return new(Severity.Warning, "Old project file format",
-                "Convert it to the SDK-style format first. This can be done while still on .NET Framework.", project.Path);
+                "Convert it to the SDK-style format first. This can be done while still on .NET Framework.", project.Path) { Kind = FindingKind.ProjectFormat };
         }
 
         if (project.PackagesConfigPath is { } packagesConfig)
         {
             yield return new(Severity.Warning, "Uses packages.config",
-                "Move to PackageReference when converting the project file.", packagesConfig);
+                "Move to PackageReference when converting the project file.", packagesConfig) { Kind = FindingKind.ProjectFormat };
         }
     }
 
@@ -70,11 +77,14 @@ public sealed class UpgradeAnalyzer(RuleSet rules, DateOnly today)
     }
 
     /// <summary>Reports each problem once per project: where it first appears, and how many more places have it.</summary>
-    private static IEnumerable<Finding> Group(IEnumerable<Finding> findings, string unit) => findings
+    private static IEnumerable<Finding> Group(IEnumerable<Finding> findings, string unit, FindingKind kind) => findings
         .GroupBy(f => f.Title)
-        .Select(g => g.Count() == 1
-            ? g.First()
-            : g.First() with { Location = $"{g.First().Location} and {g.Count() - 1} more {unit}(s)" });
+        .Select(g => g.First() with
+        {
+            Kind = kind,
+            Places = g.Count(),
+            Location = g.Count() == 1 ? g.First().Location : $"{g.First().Location} and {g.Count() - 1} more {unit}(s)",
+        });
 
     private IEnumerable<Finding> CheckFile(ProjectFile file, bool usesFramework)
     {
