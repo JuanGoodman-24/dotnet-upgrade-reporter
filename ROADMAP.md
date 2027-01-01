@@ -8,5 +8,5 @@
 - [x] Add a suggested upgrade order, effort sizes and checklists
 - [x] Run tests in GitHub Actions on Windows and Linux, with macOS on request
 - [x] Build releases automatically from version tags
-- [ ] Add a screenshot and sample report to the README
+- [x] Add a screenshot and sample report to the README
 - [ ] Publish version 1.0 as a .NET tool on NuGet

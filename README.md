@@ -2,6 +2,10 @@
 
 Scans a .NET codebase and creates a plain-English HTML report of what stands between it and modern .NET.
 
+![Report for a sample app, showing each project's status and a staged upgrade plan](docs/report.png)
+
+To see the full report, download [the sample](docs/sample-report.html) and open it in a browser.
+
 It finds:
 
 - frameworks that are out of support, or will be within 180 days
@@ -17,7 +21,15 @@ Reports describe weak points in a codebase, so treat them as confidential.
 
 ## Try it
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). From this folder:
+On Windows, download the zip from the [latest release](https://github.com/JuanGoodman-24/dotnet-upgrade-reporter/releases/latest), unzip it and run this in that folder. You don't need to install .NET.
+
+```powershell
+.\DotnetUpgradeReporter.exe C:\path\to\your\solution
+```
+
+Windows may warn about an unknown publisher, because the app isn't signed.
+
+To run it from source on any system, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download). From this folder:
 
 ```sh
 dotnet run --project src/DotnetUpgradeReporter -- samples/LegacyShop/LegacyShop.slnx
